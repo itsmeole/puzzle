@@ -1,125 +1,125 @@
-# PuzzleCam — Gesture Capture
+# PuzzleCam — Tangkap dengan Gestur
 
-App de fotomatón controlada por gestos manuales que corre completamente en el navegador. Sin instalación, sin backend, sin dependencias que instalar.
-
----
-
-## **DESCRIPCIÓN**
-
-PuzzleCam captura una foto usando las manos como "marco", la convierte en un rompecabezas 3x3 con efecto fotográfico en blanco y negro, y permite armarlo usando gestos de pinch. Al completarlo, se guarda en una tira de fotos descargable.
+Aplikasi bilik foto yang dikendalikan dengan gestur tangan dan berjalan sepenuhnya di browser. Tanpa instalasi, backend, atau dependensi yang perlu dipasang.
 
 ---
 
-## **REQUISITOS DEL SISTEMA**
+## **DESKRIPSI**
 
-- **Navegador:** Chrome o Edge (recomendado), Firefox
-- **Hardware:** Cámara web
-- **Conexión a internet:** Requerida para cargar el modelo de MediaPipe (~10MB, solo la primera vez)
-- **Servidor local:** Requerido para ejecutar la app (no se puede abrir como archivo directamente)
+PuzzleCam mengambil foto dengan tangan sebagai "bingkai", mengubahnya menjadi puzzle 3x3 dengan efek foto hitam putih, dan memungkinkan puzzle disusun menggunakan gestur pinch. Setelah selesai, hasilnya dikumpulkan dalam tira foto yang dapat disimpan atau dicetak sebagai satu kolase memanjang.
 
 ---
 
-## **INSTALACIÓN Y CONFIGURACIÓN**
+## **PERSYARATAN SISTEM**
 
-### 1. Clonar el repositorio
+- **Browser:** Chrome atau Edge (disarankan), Firefox
+- **Perangkat keras:** Webcam
+- **Koneksi internet:** Diperlukan untuk memuat model MediaPipe (~10MB, hanya pertama kali)
+- **Server lokal:** Diperlukan untuk menjalankan aplikasi (tidak dapat dibuka langsung sebagai file)
+
+---
+
+## **INSTALASI DAN KONFIGURASI**
+
+### 1. Kloning repositori
 
 ```bash
 git clone https://github.com/mishu006/Puzzle.git
 cd Puzzle
 ```
 
-### 2. Levantar un servidor local
+### 2. Jalankan server lokal
 
-La app usa módulos ES y acceso a cámara, por lo que necesita correr sobre HTTP.
+Aplikasi menggunakan modul ES dan akses kamera, sehingga harus berjalan melalui HTTP.
 
-Instala la extensión [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer) en VS Code y haz clic en **Go Live**.
+Pasang ekstensi [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer) di VS Code lalu klik **Go Live**.
 
-### 3. Abrir en el navegador
+### 3. Buka di browser
 
 ```
 http://localhost:5500
 ```
 
-Permite el acceso a la cámara cuando el navegador lo solicite.
+Izinkan akses kamera saat diminta oleh browser.
 
 ---
 
-## **ESTRUCTURA DEL PROYECTO**
+## **STRUKTUR PROYEK**
 
 ```
 Puzzle/
-├── index.html        # Punto de entrada de la app
-├── app.js            # Lógica completa (tracking, puzzle, galería)
+├── index.html        # Titik masuk aplikasi
+├── app.js            # Logika lengkap (pelacakan, puzzle, galeri)
 ├── css/
-│   └── styles.css    # Estilos y layout
+│   └── styles.css    # Gaya dan tata letak
 └── .gitignore
 ```
 
 ---
 
-## **GESTOS DE CONTROL**
+## **GESTUR KONTROL**
 
-| Gesto | Acción |
+| Gestur | Aksi |
 |---|---|
-| Ambas manos haciendo pinch | Congelar el área y comenzar cuenta regresiva |
-| Una mano haciendo pinch sobre una pieza | Arrastrar la pieza del puzzle |
-| Puño cerrado (mantener) | Guardar puzzle completado / Reiniciar tablero |
+| Kedua tangan melakukan pinch | Bekukan area dan mulai hitung mundur |
+| Satu tangan melakukan pinch pada keping | Seret keping puzzle |
+| Kepalan tangan (tahan) | Simpan puzzle yang selesai / Atur ulang papan |
 
 ---
 
-## **LÓGICA DE LA APLICACIÓN**
+## **LOGIKA APLIKASI**
 
-1. Muestra ambas manos a la cámara y haz pinch para definir el recuadro de captura
-2. Mantén el pinch durante la cuenta regresiva — la foto se toma automáticamente
-3. La foto se divide en un puzzle 3x3 con filtro de fotomatón en blanco y negro
-4. Reorganiza las piezas con gestos de pinch
-5. Al completarlo, cierra el puño para guardar en la tira con animación de fragmentación
-6. Descarga la tira completa cuando tengas 3 puzzles guardados
-
----
-
-## **STACK TECNOLÓGICO**
-
-- **[MediaPipe Tasks Vision](https://developers.google.com/mediapipe)** `v0.10.14` — detección de landmarks de la mano
-- **Canvas 2D API** — renderizado, piezas del puzzle, efecto fotomatón
-- **JavaScript (ES Modules)** — sin frameworks
-- **CSS Custom Properties** — theming y layout
-
-Todas las dependencias externas se cargan por CDN. No se requiere ninguna instalación adicional.
+1. Tunjukkan kedua tangan ke kamera dan lakukan pinch untuk menentukan bingkai pengambilan
+2. Tahan pinch selama hitung mundur — foto akan diambil otomatis
+3. Foto dibagi menjadi puzzle 3x3 dengan filter bilik foto hitam putih
+4. Susun ulang keping dengan gestur pinch
+5. Setelah selesai, kepalkan tangan untuk menyimpannya ke tira dengan animasi pecahan
+6. Ambil foto sebanyak yang diinginkan, lalu klik **Selesai** untuk menyimpan (PNG) atau mencetak kolase memanjang dari semua foto
 
 ---
 
-## **GUIA DE SOLUCION DE PROBLEMAS**
+## **TEKNOLOGI**
 
-### **La cámara no enciende**
+- **[MediaPipe Tasks Vision](https://developers.google.com/mediapipe)** `v0.10.14` — deteksi landmark tangan
+- **Canvas 2D API** — rendering, keping puzzle, efek bilik foto
+- **JavaScript (ES Modules)** — tanpa framework
+- **CSS Custom Properties** — tema dan tata letak
 
-Verifica que ninguna otra aplicación (Teams, Zoom, Discord, etc.) esté usando la cámara en segundo plano.
-
-### **La app no carga el modelo**
-
-Verifica tu conexión a internet. El modelo de MediaPipe (~10MB) se descarga desde `storage.googleapis.com` y el runtime desde `cdn.jsdelivr.net`. Si alguno de esos dominios está bloqueado en tu red, la app no podrá iniciar.
-
-### **La app muestra pantalla negra**
-
-Asegúrate de estar abriendo la app desde un servidor local (HTTP), no directamente como archivo desde el explorador de archivos.
-
-### **El gesto de pinch no se detecta**
-
-Asegúrate de tener buena iluminación y que ambas manos sean visibles para la cámara. Acerca más el índice y el pulgar hasta que el punto amarillo en pantalla se active.
+Semua dependensi eksternal dimuat melalui CDN. Tidak diperlukan instalasi tambahan.
 
 ---
 
-## **COMPATIBILIDAD DE NAVEGADORES**
+## **PANDUAN PEMECAHAN MASALAH**
 
-| Navegador | Soporte |
+### **Kamera tidak menyala**
+
+Pastikan tidak ada aplikasi lain (Teams, Zoom, Discord, dan lainnya) yang menggunakan kamera di latar belakang.
+
+### **Aplikasi tidak memuat model**
+
+Periksa koneksi internet Anda. Model MediaPipe (~10MB) diunduh dari `storage.googleapis.com` dan runtime dari `cdn.jsdelivr.net`. Jika salah satu domain tersebut diblokir jaringan Anda, aplikasi tidak dapat dimulai.
+
+### **Aplikasi menampilkan layar hitam**
+
+Pastikan Anda membuka aplikasi dari server lokal (HTTP), bukan langsung sebagai file dari penjelajah file.
+
+### **Gestur pinch tidak terdeteksi**
+
+Pastikan pencahayaan cukup dan kedua tangan terlihat oleh kamera. Dekatkan telunjuk dan ibu jari hingga titik kuning di layar aktif.
+
+---
+
+## **KOMPATIBILITAS BROWSER**
+
+| Browser | Dukungan |
 |---|---|
-| Chrome / Edge | Recomendado |
-| Firefox | Compatible |
-| Safari | Limitado (puede requerir permisos adicionales) |
-| Movil | Limitado (recomendado en escritorio) |
+| Chrome / Edge | Disarankan |
+| Firefox | Kompatibel |
+| Safari | Terbatas (mungkin memerlukan izin tambahan) |
+| Seluler | Terbatas (disarankan menggunakan desktop) |
 
 ---
 
-## **LICENCIA**
+## **LISENSI**
 
-MIT — libre para usar, modificar y compartir.
+MIT — bebas digunakan, dimodifikasi, dan dibagikan.

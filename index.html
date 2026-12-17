@@ -1,63 +1,102 @@
+<!-- npx --yes http-server . -p 5500 -->
+
 <!DOCTYPE html>
-<html lang="es">
+<html lang="id">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Puzzle Cam — Gesture Capture</title>
+<title>PuzzleCam — Photobooth dengan gestur tangan</title>
+<meta name="description" content="Photobooth di browser: ambil foto dengan bingkai tangan, susun puzzlenya, lalu simpan atau cetak sebagai kolase." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Crect x='10' y='4' width='12' height='24' rx='2' fill='%23ffffff'/%3E%3Cpath d='M12 7h8v5h-8zM12 14h8v5h-8zM12 21h8v4h-8z' fill='%2399c6f4'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap" />
 <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
 
 <div id="app">
 
-  <div id="stage">
+  <main id="stage">
     <video id="webcam" playsinline autoplay muted></video>
     <canvas id="sceneCanvas"></canvas>
 
-    <div class="hud-top">
-      <div class="brand">PUZZLE·CAM <small>hand-frame capture</small></div>
-      <div class="status-pill">
-        <span id="statusDot" class="status-dot"></span>
-        <span id="statusText">iniciando cámara…</span>
+    <header class="hud-top">
+      <div class="brand">
+        
+        <span class="brand-name">PuzzleCam</span>
+        <small>photobooth</small>
       </div>
-    </div>
+      <div class="status-pill" role="status">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">memulai kamera…</span>
+      </div>
+    </header>
 
     <div id="progressBadge" class="progress-badge">
-      <span id="progressText">0 / 9 piezas colocadas</span>
+      <span id="progressText">0 / 9 keping terpasang</span>
+    </div>
+
+    <div class="gesture-help">
+    <button type="button" class="gesture-toggle" aria-label="Cara pakai" aria-describedby="gestureKey">i</button>
+    <ol class="gesture-key" id="gestureKey" role="tooltip">
+      <li><b>1</b> Cubit dengan dua tangan untuk memotret</li>
+      <li><b>2</b> Cubit dan geser keping puzzle</li>
+      <li><b>3</b> Kepalkan tangan untuk menyimpan</li>
+    </ol>
     </div>
 
     <div id="loadingOverlay">
-      <div class="loader-text" id="loaderText">cargando modelo HandLandmarker…</div>
+      <div class="loader-text" id="loaderText">memuat model HandLandmarker…</div>
       <div class="loader-bar"></div>
-      <button type="button" id="loaderRetry" class="loader-retry hidden">reintentar</button>
+      <button type="button" id="loaderRetry" class="loader-retry hidden">coba lagi</button>
     </div>
 
-    <div id="errorBanner"></div>
-  </div>
+    <div id="errorBanner" role="alert"></div>
+  </main>
 
   <aside id="gallery">
     <div class="gallery-head">
-      <span class="gallery-title">Tira</span>
-      <span class="gallery-count" id="galleryCount">0 / 3</span>
-    </div>
-
-    <div class="strip-complete-msg" id="stripCompleteMsg">
-      tira completa — descarga o reinicia para seguir
+      <span class="gallery-title">Tira foto</span>
+      <span class="gallery-count" id="galleryCount">0 foto</span>
     </div>
 
     <div id="galleryStrip" class="gallery-strip">
       <div class="gallery-empty" id="galleryEmpty">
-        Tus rompecabezas completados<br/>aparecerán aquí.
+        <span class="empty-frame"></span>
+        <span class="empty-frame"></span>
+        <span class="empty-frame"></span>
+        <p>Puzzle yang selesai akan tercetak di sini.</p>
       </div>
     </div>
 
     <div class="gallery-actions">
-      <button type="button" id="downloadStripBtn" class="gallery-action-btn" disabled>descargar tira</button>
-      <button type="button" id="resetAllBtn" class="gallery-action-btn gallery-action-btn--danger">reiniciar todo</button>
+      <button type="button" id="downloadStripBtn" class="btn btn--primary" disabled>Selesai &amp; buat kolase</button>
+      <button type="button" id="resetAllBtn" class="btn btn--quiet" disabled>Mulai ulang</button>
     </div>
   </aside>
 
 </div>
+
+<dialog id="resultDialog" aria-labelledby="resultTitle">
+  <div class="result">
+    <div class="result-preview">
+      <img id="resultImage" alt="Pratinjau kolase semua foto" />
+    </div>
+    <div class="result-side">
+      <h2 id="resultTitle">Kolase kamu sudah jadi</h2>
+      <p class="result-meta" id="resultMeta"></p>
+      <p class="result-error" id="resultError" role="alert" hidden></p>
+      <div class="result-actions">
+        <button type="button" id="saveCollageBtn" class="btn btn--primary">Simpan PNG</button>
+        <button type="button" id="printCollageBtn" class="btn btn--secondary">Cetak</button>
+        <button type="button" id="closeResultBtn" class="btn btn--quiet">Kembali ke kamera</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div id="printArea"><img id="printImage" alt="Kolase foto PuzzleCam" /></div>
 
 <script type="module" src="./app.js"></script>
 </body>

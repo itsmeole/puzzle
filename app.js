@@ -56,7 +56,6 @@ const galleryEmpty = document.getElementById("galleryEmpty");
 const galleryCount = document.getElementById("galleryCount");
 const downloadStripBtn = document.getElementById("downloadStripBtn");
 const resetAllBtn = document.getElementById("resetAllBtn");
-const stripCompleteMsg = document.getElementById("stripCompleteMsg");
 
 let appState = "tracking";
 
@@ -78,99 +77,149 @@ const shatter = {
   pendingCanvas: null,
 };
 
-const STRIP_MAX_PHOTOS = 3;
 const galleryEntries = [];
 
-function addToGallery(snapshotCanvas) {
-  if (galleryEntries.length >= STRIP_MAX_PHOTOS) return;
+const resultDialog = document.getElementById("resultDialog");
+const resultImage = document.getElementById("resultImage");
+const resultMeta = document.getElementById("resultMeta");
+const resultError = document.getElementById("resultError");
+const saveCollageBtn = document.getElementById("saveCollageBtn");
+const printCollageBtn = document.getElementById("printCollageBtn");
+const closeResultBtn = document.getElementById("closeResultBtn");
+const printImage = document.getElementById("printImage");
 
+function photoCountLabel() {
+  return `${galleryEntries.length} foto`;
+}
+
+function addToGallery(snapshotCanvas) {
   galleryEntries.push({ canvas: snapshotCanvas, time: Date.now() });
   renderGalleryThumb(snapshotCanvas, galleryEntries.length);
-  galleryCount.textContent = `${galleryEntries.length} / ${STRIP_MAX_PHOTOS}`;
+  galleryCount.textContent = photoCountLabel();
   if (galleryEmpty) galleryEmpty.style.display = "none";
-
-  if (galleryEntries.length >= STRIP_MAX_PHOTOS) {
-    showStripComplete();
-  }
-}
-
-function isStripFull() {
-  return galleryEntries.length >= STRIP_MAX_PHOTOS;
-}
-
-function showStripComplete() {
-  if (stripCompleteMsg) stripCompleteMsg.classList.add("visible");
   updateStripDownloadAvailability();
 }
 
-function hideStripComplete() {
-  if (stripCompleteMsg) stripCompleteMsg.classList.remove("visible");
-}
-
 function updateStripDownloadAvailability() {
-  if (!downloadStripBtn) return;
-  downloadStripBtn.disabled = galleryEntries.length === 0;
+  if (downloadStripBtn) downloadStripBtn.disabled = galleryEntries.length === 0;
+  if (resetAllBtn) resetAllBtn.disabled = galleryEntries.length === 0;
 }
 
-const STRIP_FILE_BORDER = 24;
-const STRIP_FILE_GAP = 16;
-const STRIP_FILE_BG = "#ffffff";
+const COLLAGE_PHOTO_W = 800;
+const COLLAGE_BORDER = 36;
+const COLLAGE_GAP = 24;
+const COLLAGE_FOOTER = 120;
+const COLLAGE_MAX_H = 16000;
+const COLLAGE_BG = "#ffffff";
 
-function downloadPhotoStrip() {
-  if (galleryEntries.length === 0) return;
-
-  const entries = galleryEntries;
-  const targetW = entries[0].canvas.width;
-  const scaledHeights = entries.map((entry) =>
-    Math.round(entry.canvas.height * (targetW / entry.canvas.width))
+function buildCollageCanvas() {
+  const ratios = galleryEntries.map((e) => e.canvas.height / e.canvas.width);
+  const fixedH =
+    COLLAGE_BORDER + COLLAGE_FOOTER + COLLAGE_GAP * (galleryEntries.length - 1);
+  const ratioSum = ratios.reduce((sum, r) => sum + r, 0);
+  // Browser membatasi tinggi canvas, jadi kolase yang sangat panjang dikecilkan.
+  const photoW = Math.max(
+    1,
+    Math.min(COLLAGE_PHOTO_W, Math.floor((COLLAGE_MAX_H - fixedH) / ratioSum))
   );
+  const heights = ratios.map((r) => Math.max(1, Math.round(photoW * r)));
 
-  const totalH =
-    STRIP_FILE_BORDER * 2 +
-    scaledHeights.reduce((sum, h) => sum + h, 0) +
-    STRIP_FILE_GAP * (entries.length - 1);
-  const totalW = targetW + STRIP_FILE_BORDER * 2;
+  const out = document.createElement("canvas");
+  out.width = photoW + COLLAGE_BORDER * 2;
+  out.height = fixedH + heights.reduce((sum, h) => sum + h, 0);
+  const c = out.getContext("2d");
+  c.fillStyle = COLLAGE_BG;
+  c.fillRect(0, 0, out.width, out.height);
+  c.imageSmoothingQuality = "high";
 
-  const stripCanvas = document.createElement("canvas");
-  stripCanvas.width = totalW;
-  stripCanvas.height = totalH;
-  const stripCtx = stripCanvas.getContext("2d");
-
-  stripCtx.fillStyle = STRIP_FILE_BG;
-  stripCtx.fillRect(0, 0, totalW, totalH);
-
-  let cursorY = STRIP_FILE_BORDER;
-  entries.forEach((entry, i) => {
-    const h = scaledHeights[i];
-    stripCtx.drawImage(entry.canvas, STRIP_FILE_BORDER, cursorY, targetW, h);
-    cursorY += h + STRIP_FILE_GAP;
+  let y = COLLAGE_BORDER;
+  galleryEntries.forEach((entry, i) => {
+    c.drawImage(entry.canvas, COLLAGE_BORDER, y, photoW, heights[i]);
+    y += heights[i] + COLLAGE_GAP;
   });
+  y -= COLLAGE_GAP;
 
-  stripCanvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `puzzlecam_tira_${Date.now()}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  const unit = out.width / (COLLAGE_PHOTO_W + COLLAGE_BORDER * 2);
+  const date = new Date().toLocaleDateString("id-ID", {
+    day: "numeric", month: "long", year: "numeric",
+  });
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#1d1d1f";
+  c.font = `600 ${Math.round(38 * unit)}px 'Inter', system-ui, sans-serif`;
+  c.fillText("PuzzleCam", out.width / 2, y + COLLAGE_FOOTER * 0.4);
+  c.fillStyle = "#6e6e73";
+  c.font = `400 ${Math.round(22 * unit)}px 'Inter', system-ui, sans-serif`;
+  c.fillText(date, out.width / 2, y + COLLAGE_FOOTER * 0.72);
+  return out;
+}
+
+let collageUrl = null;
+
+function openResult() {
+  if (galleryEntries.length === 0 || resultDialog.open) return;
+
+  resultError.hidden = true;
+  saveCollageBtn.disabled = true;
+  printCollageBtn.disabled = true;
+  resultImage.removeAttribute("src");
+  resultMeta.textContent = "menyusun kolase…";
+  resultDialog.showModal();
+
+  const collage = buildCollageCanvas();
+  collage.toBlob((blob) => {
+    if (!blob) {
+      resultMeta.textContent = "";
+      resultError.textContent = "Kolase gagal dibuat. Tutup lalu coba lagi.";
+      resultError.hidden = false;
+      return;
+    }
+    if (collageUrl) URL.revokeObjectURL(collageUrl);
+    collageUrl = URL.createObjectURL(blob);
+    resultImage.src = collageUrl;
+    printImage.src = collageUrl;
+    resultMeta.textContent = `${photoCountLabel()} · ${collage.width} × ${collage.height} px`;
+    saveCollageBtn.disabled = false;
+    printCollageBtn.disabled = false;
   }, "image/png");
+}
+
+function saveCollage() {
+  if (!collageUrl) return;
+  const link = document.createElement("a");
+  link.href = collageUrl;
+  link.download = `puzzlecam_kolase_${Date.now()}.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+async function printCollage() {
+  if (!collageUrl) return;
+  try {
+    await printImage.decode();
+  } catch {
+    resultError.textContent = "Kolase belum siap dicetak. Coba lagi.";
+    resultError.hidden = false;
+    return;
+  }
+  window.print();
 }
 
 function resetEverything() {
   galleryEntries.length = 0;
   galleryStrip.innerHTML = "";
-  galleryCount.textContent = `0 / ${STRIP_MAX_PHOTOS}`;
+  galleryCount.textContent = photoCountLabel();
   if (galleryEmpty) {
-    galleryEmpty.style.display = "block";
+    galleryEmpty.style.display = "";
     galleryStrip.appendChild(galleryEmpty);
   }
-  hideStripComplete();
+  if (collageUrl) URL.revokeObjectURL(collageUrl);
+  collageUrl = null;
+  printImage.removeAttribute("src");
   updateStripDownloadAvailability();
   resetPuzzleOnly();
-  statusText.textContent = "todo reiniciado";
+  statusText.textContent = "semua diatur ulang";
 }
 
 function renderGalleryThumb(snapshotCanvas, index) {
@@ -178,19 +227,22 @@ function renderGalleryThumb(snapshotCanvas, index) {
   print.className = "print";
 
   const thumbCanvas = document.createElement("canvas");
-  const THUMB_W = 220;
+  const THUMB_W = 360;
   const scale = THUMB_W / snapshotCanvas.width;
   thumbCanvas.width = THUMB_W;
   thumbCanvas.height = Math.round(snapshotCanvas.height * scale);
   thumbCanvas.getContext("2d").drawImage(snapshotCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+  thumbCanvas.setAttribute("role", "img");
+  thumbCanvas.setAttribute("aria-label", `Foto ${index}`);
 
   const label = document.createElement("div");
   label.className = "print-label";
-  label.textContent = `#${String(index).padStart(2, "0")}`;
+  label.textContent = String(index).padStart(2, "0");
 
   print.appendChild(thumbCanvas);
   print.appendChild(label);
-  galleryStrip.insertBefore(print, galleryStrip.firstChild);
+  galleryStrip.appendChild(print);
+  print.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function resetPuzzleOnly() {
@@ -200,8 +252,7 @@ function resetPuzzleOnly() {
   puzzle.fullPhotoboothCanvas = null;
   appState = "tracking";
   countdown.active = false;
-  drag.activeHand = null;
-  drag.piece = null;
+  drag.active.clear();
   shatter.active = false;
   shatter.fragments = [];
   shatter.pendingCanvas = null;
@@ -234,8 +285,9 @@ function fitCanvasToWindow() {
 window.addEventListener("resize", fitCanvasToWindow);
 
 async function initWebcam() {
+  loaderText.textContent = "meminta izin kamera…";
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Este navegador no soporta getUserMedia.");
+    throw new Error("Browser ini tidak mendukung getUserMedia.");
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
@@ -265,19 +317,21 @@ function withTimeout(promise, ms, timeoutMessage) {
 
 async function initHandLandmarker() {
   let vision;
+  loaderText.textContent = "memuat runtime MediaPipe…";
   try {
     vision = await withTimeout(
       FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
       ),
       LOAD_TIMEOUT_MS,
-      "Tiempo de espera agotado cargando el runtime de MediaPipe (WASM). Revisa tu conexión a internet o si cdn.jsdelivr.net está bloqueado."
+      "Waktu habis saat memuat runtime MediaPipe (WASM). Periksa koneksi internet atau pastikan cdn.jsdelivr.net tidak diblokir."
     );
   } catch (err) {
     throw err;
   }
 
   try {
+    loaderText.textContent = "mengunduh model HandLandmarker…";
     const handLandmarker = await withTimeout(
       HandLandmarker.createFromOptions(vision, {
         baseOptions: {
@@ -292,14 +346,15 @@ async function initHandLandmarker() {
         minTrackingConfidence: 0.6,
       }),
       LOAD_TIMEOUT_MS,
-      "Tiempo de espera agotado descargando el modelo HandLandmarker (~10MB) con GPU."
+      "Waktu habis saat mengunduh model HandLandmarker (~10MB) dengan GPU."
     );
     return handLandmarker;
   } catch (gpuErr) {
-    console.warn("[PuzzleCam] Falló con delegate GPU, reintentando con CPU…", gpuErr);
+    console.warn("[PuzzleCam] Delegate GPU gagal, mencoba lagi dengan CPU…", gpuErr);
   }
 
   try {
+    loaderText.textContent = "GPU gagal, mencoba model dengan CPU…";
     const handLandmarker = await withTimeout(
       HandLandmarker.createFromOptions(vision, {
         baseOptions: {
@@ -314,7 +369,7 @@ async function initHandLandmarker() {
         minTrackingConfidence: 0.6,
       }),
       LOAD_TIMEOUT_MS,
-      "Tiempo de espera agotado descargando el modelo HandLandmarker (~10MB) incluso con CPU. Revisa tu conexión o si storage.googleapis.com está bloqueado en tu red."
+      "Waktu habis saat mengunduh model HandLandmarker (~10MB) bahkan dengan CPU. Periksa koneksi atau pastikan storage.googleapis.com tidak diblokir."
     );
     return handLandmarker;
   } catch (cpuErr) {
@@ -401,7 +456,7 @@ function drawCountdownOverlay(box) {
   applyBWInsideBox(box);
 
   ctx.save();
-  ctx.strokeStyle = "#f5c518";
+  ctx.strokeStyle = "#0a84ff";
   ctx.lineWidth = 3;
   ctx.strokeRect(box.x, box.y, box.width, box.height);
 
@@ -412,14 +467,14 @@ function drawCountdownOverlay(box) {
   ctx.fillStyle = "rgba(10,10,8,0.45)";
   ctx.fillRect(box.x, box.y, box.width, box.height);
 
-  ctx.font = `${Math.max(48, Math.min(box.width, box.height) * 0.4)}px 'IBM Plex Mono', monospace`;
-  ctx.fillStyle = "#f5c518";
+  ctx.font = `${Math.max(48, Math.min(box.width, box.height) * 0.4)}px 'Inter', system-ui, sans-serif`;
+  ctx.fillStyle = "#0a84ff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(String(n), cx, cy);
   ctx.restore();
 
-  statusText.textContent = `capturando en ${n}…`;
+  statusText.textContent = `mengambil gambar dalam ${n}…`;
 }
 
 function gaussianNoise(std) {
@@ -532,10 +587,7 @@ function finishCountdownAndCapture(box) {
 }
 
 const drag = {
-  activeHand: null,
-  piece: null,
-  offsetX: 0,
-  offsetY: 0,
+  active: new Map(),
 };
 
 function isNearOwnCell(piece, box, tileW, tileH) {
@@ -648,7 +700,7 @@ function findNearestPiece(px, py) {
   let best = null;
   let bestDist = Infinity;
   for (const piece of puzzle.pieces) {
-    if (piece.displacing) continue;
+    if (piece.displacing || piece.dragging) continue;
     const cx = piece.x + piece.w / 2;
     const cy = piece.y + piece.h / 2;
     const d = Math.hypot(px - cx, py - cy);
@@ -660,45 +712,53 @@ function findNearestPiece(px, py) {
   return best;
 }
 
+function releaseDrag(handLabel) {
+  const activeDrag = drag.active.get(handLabel);
+  if (!activeDrag) return;
+
+  const piece = activeDrag.piece;
+  piece.dragging = false;
+  if (isNearOwnCell(piece, puzzle.boardBox, puzzle.tileW, puzzle.tileH)) {
+    snapPieceToCell(piece, puzzle.boardBox, puzzle.tileW, puzzle.tileH);
+  } else {
+    clampPieceToBoard(piece);
+    const box = puzzle.boardBox;
+    const cx = piece.x + piece.w / 2;
+    const cy = piece.y + piece.h / 2;
+    const dropCol = Math.min(
+      GRID - 1,
+      Math.max(0, Math.floor((cx - box.x) / puzzle.tileW))
+    );
+    const dropRow = Math.min(
+      GRID - 1,
+      Math.max(0, Math.floor((cy - box.y) / puzzle.tileH))
+    );
+    displaceCellOccupant(piece, dropRow, dropCol, box, puzzle.tileW, puzzle.tileH);
+  }
+  drag.active.delete(handLabel);
+}
+
 function handleDragForHand(handLabel, pinching, indexPx) {
   if (pinching) {
-    if (drag.activeHand === null) {
+    const activeDrag = drag.active.get(handLabel);
+    if (!activeDrag) {
       const candidate = findNearestPiece(indexPx.x, indexPx.y);
-      if (candidate) {
-        drag.activeHand = handLabel;
-        drag.piece = candidate;
-        drag.offsetX = indexPx.x - candidate.x;
-        drag.offsetY = indexPx.y - candidate.y;
+      if (candidate && !candidate.dragging) {
+        drag.active.set(handLabel, {
+          piece: candidate,
+          offsetX: indexPx.x - candidate.x,
+          offsetY: indexPx.y - candidate.y,
+        });
         candidate.dragging = true;
         candidate.placed = false;
       }
-    } else if (drag.activeHand === handLabel && drag.piece) {
-      drag.piece.x = indexPx.x - drag.offsetX;
-      drag.piece.y = indexPx.y - drag.offsetY;
+    } else {
+      activeDrag.piece.x = indexPx.x - activeDrag.offsetX;
+      activeDrag.piece.y = indexPx.y - activeDrag.offsetY;
     }
   } else {
-    if (drag.activeHand === handLabel && drag.piece) {
-      const piece = drag.piece;
-      piece.dragging = false;
-      if (isNearOwnCell(piece, puzzle.boardBox, puzzle.tileW, puzzle.tileH)) {
-        snapPieceToCell(piece, puzzle.boardBox, puzzle.tileW, puzzle.tileH);
-      } else {
-        clampPieceToBoard(piece);
-        const box = puzzle.boardBox;
-        const cx = piece.x + piece.w / 2;
-        const cy = piece.y + piece.h / 2;
-        const dropCol = Math.min(
-          GRID - 1,
-          Math.max(0, Math.floor((cx - box.x) / puzzle.tileW))
-        );
-        const dropRow = Math.min(
-          GRID - 1,
-          Math.max(0, Math.floor((cy - box.y) / puzzle.tileH))
-        );
-        displaceCellOccupant(piece, dropRow, dropCol, box, puzzle.tileW, puzzle.tileH);
-      }
-      drag.activeHand = null;
-      drag.piece = null;
+    if (drag.active.has(handLabel)) {
+      releaseDrag(handLabel);
       puzzle.solved = reconcilePlacedState(puzzle.boardBox, puzzle.tileW, puzzle.tileH);
       updateProgressBadge();
     }
@@ -720,7 +780,7 @@ function drawBoardAndPieces() {
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = "rgba(245,197,24,0.18)";
+  ctx.strokeStyle = "rgba(10,132,255,0.18)";
   ctx.lineWidth = 1;
   for (let i = 1; i < GRID; i++) {
     ctx.beginPath();
@@ -739,7 +799,7 @@ function drawBoardAndPieces() {
   for (const piece of sorted) {
     ctx.save();
     if (piece.dragging) {
-      ctx.shadowColor = "rgba(245,197,24,0.9)";
+      ctx.shadowColor = "rgba(10,132,255,0.9)";
       ctx.shadowBlur = 14;
     }
     ctx.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
@@ -750,7 +810,7 @@ function drawBoardAndPieces() {
   }
 
   ctx.save();
-  ctx.strokeStyle = puzzle.solved ? "#5fae6e" : "#f5c518";
+  ctx.strokeStyle = puzzle.solved ? "#5fae6e" : "#0a84ff";
   ctx.lineWidth = 3;
   ctx.strokeRect(box.x, box.y, box.width, box.height);
   ctx.restore();
@@ -759,11 +819,11 @@ function drawBoardAndPieces() {
     ctx.save();
     ctx.fillStyle = "rgba(95,174,110,0.15)";
     ctx.fillRect(box.x, box.y, box.width, box.height);
-    ctx.font = `${Math.max(20, box.width * 0.07)}px 'IBM Plex Mono', monospace`;
+    ctx.font = `${Math.max(20, box.width * 0.07)}px 'Inter', system-ui, sans-serif`;
     ctx.fillStyle = "#5fae6e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("¡COMPLETO! — puño para guardar", box.x + box.width / 2, box.y + box.height / 2);
+    ctx.fillText("SELESAI! — kepalkan tangan untuk menyimpan", box.x + box.width / 2, box.y + box.height / 2);
     ctx.restore();
   }
 }
@@ -774,7 +834,7 @@ function updateProgressBadge() {
     return;
   }
   const placedCount = puzzle.pieces.filter((p) => p.placed).length;
-  progressText.textContent = `${placedCount} / ${puzzle.pieces.length} piezas colocadas`;
+  progressText.textContent = `${placedCount} / ${puzzle.pieces.length} keping terpasang`;
   progressBadge.classList.add("visible");
   progressBadge.classList.toggle("solved", puzzle.solved);
 }
@@ -801,7 +861,7 @@ function applyBWInsideBox(box) {
 
 function drawLiveFrameOverlay(box) {
   ctx.save();
-  ctx.strokeStyle = "#f5c518";
+  ctx.strokeStyle = "#0a84ff";
   ctx.lineWidth = 3;
   ctx.strokeRect(box.x, box.y, box.width, box.height);
 
@@ -964,7 +1024,7 @@ function finishShatter() {
   shatter.fragments = [];
   if (shatter.pendingCanvas) {
     addToGallery(shatter.pendingCanvas);
-    statusText.textContent = "¡guardado en la tira!";
+    statusText.textContent = "tersimpan di tira foto";
     shatter.pendingCanvas = null;
   }
   resetPuzzleOnly();
@@ -972,7 +1032,7 @@ function finishShatter() {
 
 function handleFistReset() {
   if (appState !== "puzzle") {
-    statusText.textContent = "reiniciado (puño)";
+    statusText.textContent = "diatur ulang (kepalan tangan)";
     resetPuzzleOnly();
     return;
   }
@@ -984,7 +1044,7 @@ function handleFistReset() {
     shatter.pendingCanvas = puzzle.fullPhotoboothCanvas;
     startShatter(puzzle.fullPhotoboothCanvas, puzzle.boardBox);
   } else {
-    statusText.textContent = "reiniciado (puño)";
+    statusText.textContent = "diatur ulang (kepalan tangan)";
     resetPuzzleOnly();
   }
 }
@@ -995,7 +1055,7 @@ let fistHoldCounter = 0;
 function processResults(result) {
   if (appState === "shattering") {
     updateAndDrawShatter();
-    statusText.textContent = "guardando…";
+    statusText.textContent = "menyimpan…";
     return;
   }
 
@@ -1007,8 +1067,11 @@ function processResults(result) {
     fistHoldCounter = 0;
     freezeGate.holding = false;
 
-    if (drag.activeHand && drag.piece) {
-      handleDragForHand(drag.activeHand, false, { x: drag.piece.x, y: drag.piece.y });
+    for (const [handLabel, activeDrag] of drag.active) {
+      handleDragForHand(handLabel, false, {
+        x: activeDrag.piece.x,
+        y: activeDrag.piece.y,
+      });
     }
 
     if (appState === "tracking") {
@@ -1017,9 +1080,7 @@ function processResults(result) {
         applyBWInsideBox(lastSeenFrame.box);
         drawLiveFrameOverlay(lastSeenFrame.box);
       }
-      statusText.textContent = isStripFull()
-        ? "tira completa — descarga o reinicia"
-        : "buscando manos…";
+      statusText.textContent = "mencari tangan…";
       return;
     }
 
@@ -1033,8 +1094,8 @@ function processResults(result) {
       updateProgressBadge();
       drawBoardAndPieces();
       statusText.textContent = puzzle.solved
-        ? "¡rompecabezas completo! cierra el puño para guardarlo"
-        : "arma el rompecabezas con pinch";
+        ? "puzzle selesai! kepalkan tangan untuk menyimpannya"
+        : "susun puzzle dengan gestur pinch";
       return;
     }
 
@@ -1044,7 +1105,7 @@ function processResults(result) {
   statusDot.className = puzzle.solved ? "status-dot solved" : "status-dot live";
 
   const anyFist = handsLandmarks.some((lm) => isFist(lm));
-  const draggingNow = drag.activeHand !== null && drag.piece !== null;
+  const draggingNow = drag.active.size > 0;
   if (anyFist && !draggingNow && appState !== "tracking") {
     fistHoldCounter++;
     if (fistHoldCounter >= FIST_HOLD_FRAMES) {
@@ -1057,10 +1118,6 @@ function processResults(result) {
   }
 
   if (appState === "tracking") {
-    if (isStripFull()) {
-      statusText.textContent = "tira completa — descarga o reinicia";
-      return;
-    }
     if (handsLandmarks.length === 2) {
       const [handA, handB] = handsLandmarks;
       const indexA = mirrorLandmarkX(handA[LM.INDEX_TIP]);
@@ -1081,7 +1138,7 @@ function processResults(result) {
           freezeGate.since = performance.now();
         }
         statusDot.className = "status-dot armed";
-        statusText.textContent = "sostén el pinch…";
+        statusText.textContent = "tahan gestur pinch…";
 
         if (performance.now() - freezeGate.since > FREEZE_HOLD_MS) {
           freezeGate.holding = false;
@@ -1089,7 +1146,7 @@ function processResults(result) {
         }
       } else {
         freezeGate.holding = false;
-        statusText.textContent = "manos en seguimiento";
+        statusText.textContent = "melacak tangan";
       }
     } else {
       freezeGate.holding = false;
@@ -1097,9 +1154,9 @@ function processResults(result) {
       if (lastSeenFrame.box && sinceLastSeen < FRAME_GRACE_MS) {
         applyBWInsideBox(lastSeenFrame.box);
         drawLiveFrameOverlay(lastSeenFrame.box);
-        statusText.textContent = "manos en seguimiento";
+        statusText.textContent = "melacak tangan";
       } else {
-        statusText.textContent = "manos en seguimiento";
+        statusText.textContent = "melacak tangan";
       }
     }
     return;
@@ -1120,11 +1177,16 @@ function processResults(result) {
       handleDragForHand(label, pinching, indexPx);
     });
 
-    if (drag.activeHand && !labelsPresent.has(drag.activeHand) && drag.piece) {
-      handleDragForHand(drag.activeHand, false, { x: drag.piece.x, y: drag.piece.y });
+    for (const [handLabel, activeDrag] of drag.active) {
+      if (!labelsPresent.has(handLabel)) {
+        handleDragForHand(handLabel, false, {
+          x: activeDrag.piece.x,
+          y: activeDrag.piece.y,
+        });
+      }
     }
 
-    if (!drag.piece) {
+    if (drag.active.size === 0) {
       puzzle.solved = reconcilePlacedState(puzzle.boardBox, puzzle.tileW, puzzle.tileH);
       updateProgressBadge();
     }
@@ -1134,14 +1196,14 @@ function processResults(result) {
 
     statusText.textContent = puzzle.solved
       ? (fistHoldCounter > 0
-          ? `guardando… sostén el puño (${fistHoldCounter}/${FIST_HOLD_FRAMES})`
-          : "¡rompecabezas completo! cierra el puño para guardarlo")
-      : "arma el rompecabezas con pinch";
+            ? `menyimpan… tahan kepalan tangan (${fistHoldCounter}/${FIST_HOLD_FRAMES})`
+            : "puzzle selesai! kepalkan tangan untuk menyimpannya")
+          : "susun puzzle dengan gestur pinch";
   }
 }
 
 function renderLoop() {
-  if (videoEl.readyState >= 2 && handLandmarker) {
+  if (videoEl.readyState >= 2 && handLandmarker && !resultDialog.open) {
     drawVideoFrame();
     const nowMs = performance.now();
     const result = handLandmarker.detectForVideo(videoEl, nowMs);
@@ -1164,7 +1226,7 @@ function showLoaderError(message) {
 function resetLoaderUI() {
   loadingOverlay.classList.remove("hidden");
   loaderText.style.color = "";
-  loaderText.textContent = "cargando modelo HandLandmarker…";
+  loaderText.textContent = "memuat model HandLandmarker…";
   loaderRetry.classList.add("hidden");
   errorBanner.style.display = "none";
 }
@@ -1176,7 +1238,7 @@ async function boot() {
   const watchdogMs = (LOAD_TIMEOUT_MS * 2) + 5000;
   const watchdog = setTimeout(() => {
     if (!settled) {
-      showLoaderError("La carga está tardando demasiado. Pulsa reintentar o revisa tu conexión.");
+      showLoaderError("Pemuatan terlalu lama. Tekan coba lagi atau periksa koneksi Anda.");
     }
   }, watchdogMs);
 
@@ -1190,17 +1252,19 @@ async function boot() {
     settled = true;
     clearTimeout(watchdog);
     loadingOverlay.classList.add("hidden");
-    statusText.textContent = "listo";
+    statusText.textContent = "siap";
     requestAnimationFrame(renderLoop);
   } catch (err) {
     settled = true;
     clearTimeout(watchdog);
     if (err && err.name === "NotAllowedError") {
-      showLoaderError("Permiso de cámara denegado. Habilítalo en la configuración del navegador y pulsa reintentar.");
+      showLoaderError("Izin kamera ditolak. Aktifkan di pengaturan browser lalu tekan coba lagi.");
     } else if (err && err.name === "NotFoundError") {
-      showLoaderError("No se encontró ninguna webcam disponible.");
+      showLoaderError("Tidak ada webcam yang tersedia.");
+    } else if (err && err.name === "NotReadableError") {
+      showLoaderError("Kamera sedang digunakan aplikasi lain. Tutup Zoom, Teams, Kamera, atau tab browser lain, lalu tekan coba lagi.");
     } else {
-      showLoaderError((err && err.message) || "Error iniciando la app.");
+      showLoaderError((err && err.message) || "Gagal memulai aplikasi.");
     }
   }
 }
@@ -1210,17 +1274,33 @@ loaderRetry.addEventListener("click", () => {
 });
 
 if (downloadStripBtn) {
-  downloadStripBtn.addEventListener("click", downloadPhotoStrip);
+  downloadStripBtn.addEventListener("click", openResult);
   updateStripDownloadAvailability();
 }
 
 if (resetAllBtn) {
+  const resetLabel = resetAllBtn.textContent;
+  let resetTimer = null;
+  const disarm = () => {
+    clearTimeout(resetTimer);
+    resetTimer = null;
+    resetAllBtn.textContent = resetLabel;
+    resetAllBtn.classList.remove("armed");
+  };
   resetAllBtn.addEventListener("click", () => {
-    const confirmed = window.confirm(
-      "¿Seguro que quieres borrar toda la tira de fotos y empezar de nuevo?"
-    );
-    if (confirmed) resetEverything();
+    if (resetTimer) {
+      disarm();
+      resetEverything();
+      return;
+    }
+    resetAllBtn.textContent = "Klik lagi untuk hapus";
+    resetAllBtn.classList.add("armed");
+    resetTimer = setTimeout(disarm, 3500);
   });
 }
+
+saveCollageBtn.addEventListener("click", saveCollage);
+printCollageBtn.addEventListener("click", printCollage);
+closeResultBtn.addEventListener("click", () => resultDialog.close());
 
 boot();
